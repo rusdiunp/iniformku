@@ -1,6 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { AiQuotaNote, aiQuotaExhausted } from "@/components/ai-quota-note";
+import type { AiQuota } from "@/lib/ai-quota";
 import { createFormFromPrompt, type PromptState } from "../actions";
 
 const EXAMPLES = [
@@ -9,7 +11,7 @@ const EXAMPLES = [
   "Formulir pendaftaran lomba 17 Agustus untuk warga RT 05: nama, umur, jenis lomba, nomor WA.",
 ];
 
-export function PromptForm() {
+export function PromptForm({ quota }: { quota: AiQuota }) {
   const [state, action, pending] = useActionState<PromptState, FormData>(createFormFromPrompt, undefined);
   const [prompt, setPrompt] = useState(state?.prompt ?? "");
 
@@ -37,9 +39,10 @@ export function PromptForm() {
         ))}
       </div>
       {state?.error && <p className="text-sm text-red-600" role="alert">{state.error}</p>}
-      <button className="btn-primary" disabled={pending}>
+      <button className="btn-primary" disabled={pending || aiQuotaExhausted(quota)}>
         {pending ? "Generating form…" : "Generate with AI"}
       </button>
+      <AiQuotaNote quota={quota} />
     </form>
   );
 }

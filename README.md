@@ -18,6 +18,7 @@ share it with a short link — on your own domain if you like.
 - **Responses** — per-question charts for choice/rating questions, a response table, CSV export
   (formula-injection safe), open/close responses, custom confirmation message.
 - Server-side validation of every submission and a honeypot against bots.
+- Per-user and server-wide AI quotas so a public instance can't run up your API bill.
 
 **Short links**
 - Random 6-character codes or your own **custom alias** (`/workshop-2026`).
@@ -65,6 +66,8 @@ Browsers resolve every `*.localhost` name to your machine, and in development In
 | `AUTH_SECRET` | Long random string used to sign sessions (`openssl rand -base64 32`). Required in production. |
 | `ANTHROPIC_API_KEY` | Claude API key for prompt-to-form. Optional. |
 | `AI_MODEL` | Claude model ID. Default `claude-opus-5-5`. |
+| `AI_DAILY_LIMIT_PER_USER` | AI generations (new form or "Edit with AI") per user per rolling 24 hours. Default `20`, `0` = unlimited. |
+| `AI_DAILY_LIMIT_TOTAL` | Cap on AI generations across all users per rolling 24 hours, to bound your API bill. Default `0` (no cap). |
 | `CNAME_TARGET` | Hostname users should CNAME their domains to (shown in the setup instructions). |
 | `ALLOW_REGISTRATION` | Set to `false` to close sign-ups once the first account exists. |
 
@@ -130,7 +133,7 @@ src/app/api/...             submit endpoint, CSV export, Caddy ask endpoint
 - Form logic (show question if…), sections/pages, file uploads
 - Webhooks / Google Sheets sync for new responses
 - Teams and shared workspaces, OAuth login
-- Rate limiting for public endpoints, link expiry and password-protected links
+- Rate limiting for public endpoints (submissions, redirects), link expiry and password-protected links
 - UI translations (Bahasa Indonesia first)
 
 ## Bahasa Indonesia (ringkas)

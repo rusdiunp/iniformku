@@ -13,6 +13,8 @@ import {
   type FieldType,
   type FormField,
 } from "@/lib/forms";
+import { AiQuotaNote, aiQuotaExhausted } from "@/components/ai-quota-note";
+import type { AiQuota } from "@/lib/ai-quota";
 import { deleteForm, reviseFormWithAI, saveForm, setPublished } from "../actions";
 
 type BuilderForm = {
@@ -31,11 +33,13 @@ export function FormBuilder({
   publicUrl,
   responseCount,
   aiEnabled,
+  aiQuota,
 }: {
   form: BuilderForm;
   publicUrl: string;
   responseCount: number;
   aiEnabled: boolean;
+  aiQuota: AiQuota;
 }) {
   const [title, setTitle] = useState(form.title);
   const [description, setDescription] = useState(form.description);
@@ -47,6 +51,7 @@ export function FormBuilder({
   const [tab, setTab] = useState<"edit" | "preview">("edit");
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [aiPrompt, setAiPrompt] = useState("");
+  const [quota, setQuota] = useState(aiQuota);
   const [saving, startSave] = useTransition();
   const [revising, startRevise] = useTransition();
   const [publishing, startPublish] = useTransition();
@@ -121,6 +126,7 @@ export function FormBuilder({
   function revise() {
     startRevise(async () => {
       const res = await reviseFormWithAI(form.id, { title, description, fields }, aiPrompt);
+      if (res.quota) setQuota(res.quota);
       if (res.ok) {
         setTitle(res.content.title);
         setDescription(res.content.description);
@@ -248,9 +254,16 @@ export function FormBuilder({
                   value={aiPrompt}
                   onChange={(e) => setAiPrompt(e.target.value)}
                 />
-                <button className="btn-primary mt-2 w-full" onClick={revise} disabled={revising || !aiPrompt.trim()}>
+                <button
+                  className="btn-primary mt-2 w-full"
+                  onClick={revise}
+                  disabled={revising || !aiPrompt.trim() || aiQuotaExhausted(quota)}
+                >
                   {revising ? "Updating…" : "Apply"}
                 </button>
+                <div className="mt-2">
+                  <AiQuotaNote quota={quota} />
+                </div>
               </>
             ) : (
               <p className="mt-2 text-sm text-slate-500">Set ANTHROPIC_API_KEY to enable AI editing.</p>

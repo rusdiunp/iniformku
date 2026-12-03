@@ -18,6 +18,7 @@ model User {
   forms        Form[]
   links        Link[]
   domains      Domain[]
+  aiUsage      AiUsage[]
 }
 
 model Form {
@@ -73,4 +74,15 @@ model Link {
 
   @@unique([host, alias])
   @@index([userId])
+}
+
+// One row per AI generation or revision, used to enforce the rolling 24-hour quota.
+model AiUsage {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
 }

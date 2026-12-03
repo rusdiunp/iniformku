@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { aiEnabled } from "@/lib/ai";
+import { getAiQuota } from "@/lib/ai-quota";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { parseFields } from "@/lib/forms";
@@ -30,6 +31,7 @@ export default async function EditFormPage({ params }: { params: Promise<{ id: s
       publicUrl={`${appUrl()}/f/${form.slug}`}
       responseCount={form._count.responses}
       aiEnabled={aiEnabled()}
+      aiQuota={await getAiQuota(user.id)}
     />
   );
 }

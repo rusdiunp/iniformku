@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { AiError, generateForm } from "@/lib/ai";
+import { getAiQuota, withAiQuota, type AiQuota } from "@/lib/ai-quota";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { blankField, formContentSchema, type FormContent } from "@/lib/forms";
@@ -50,7 +51,7 @@ export async function createFormFromPrompt(_prev: PromptState, formData: FormDat
 
   let content: FormContent;
   try {
-    content = await generateForm(prompt);
+    content = await withAiQuota(user.id, () => generateForm(prompt));
   } catch (err) {
     if (err instanceof AiError) return { error: err.message, prompt };
     console.error(err);
@@ -86,18 +87,24 @@ export async function saveForm(id: string, input: z.infer<typeof saveSchema>) {
   return { ok: true as const };
 }
 
-export async function reviseFormWithAI(id: string, current: FormContent, instruction: string) {
-  await ownForm(id);
+export type ReviseResult =
+  | { ok: true; content: FormContent; quota: AiQuota }
+  | { ok: false; error: string; quota?: AiQuota };
+
+export async function reviseFormWithAI(id: string, current: FormContent, instruction: string): Promise<ReviseResult> {
+  const form = await ownForm(id);
   const text = instruction.trim();
-  if (!text) return { ok: false as const, error: "Tell the AI what to change." };
+  if (!text) return { ok: false, error: "Tell the AI what to change." };
   const parsed = formContentSchema.safeParse(current);
-  if (!parsed.success) return { ok: false as const, error: "Current form is invalid." };
+  if (!parsed.success) return { ok: false, error: "Current form is invalid." };
   try {
-    return { ok: true as const, content: await generateForm(text.slice(0, 4000), parsed.data) };
+    const content = await withAiQuota(form.userId, () => generateForm(text.slice(0, 4000), parsed.data));
+    return { ok: true, content, quota: await getAiQuota(form.userId) };
   } catch (err) {
-    if (err instanceof AiError) return { ok: false as const, error: err.message };
+    const quota = await getAiQuota(form.userId);
+    if (err instanceof AiError) return { ok: false, error: err.message, quota };
     console.error(err);
-    return { ok: false as const, error: "Something went wrong while revising the form." };
+    return { ok: false, error: "Something went wrong while revising the form.", quota };
   }
 }
 
