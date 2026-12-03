@@ -1,15 +1,20 @@
 # Production-style setup: Iniformku + Caddy (automatic HTTPS, including custom domains).
 # 1. Point app.yourdomain.com (and cname.yourdomain.com) to this server.
 # 2. Copy .env.example to .env and fill it in (APP_URL=https://app.yourdomain.com,
-#    CNAME_TARGET=cname.yourdomain.com, DATABASE_URL=file:/data/iniformku.db).
+#    CNAME_TARGET=cname.yourdomain.com). DATABASE_URL in .env is ignored here: the SQLite
+#    database always lives on the iniformku-data volume so it survives rebuilds.
 # 3. docker compose up -d
+#
+# This uses SQLite. For PostgreSQL, see docker-compose.postgres.yml.
 services:
   app:
     build: .
     restart: unless-stopped
     env_file: .env
     environment:
-      DATABASE_URL: ${DATABASE_URL:-file:/data/iniformku.db}
+      # Fixed on purpose: a relative path from .env would put the database inside the
+      # container, where it is lost on every rebuild.
+      DATABASE_URL: file:/data/iniformku.db
     volumes:
       - iniformku-data:/data
 

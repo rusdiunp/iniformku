@@ -3,3 +3,5 @@ node_modules
 *.db
 .env
 .git
+prisma/schema.postgresql.prisma
+.claude

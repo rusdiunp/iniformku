@@ -1,4 +1,5 @@
 import "server-only";
+import { Prisma } from "@prisma/client";
 import { AiError } from "./ai";
 import { db } from "./db";
 
@@ -57,6 +58,38 @@ export async function getAiQuota(userId: string): Promise<AiQuota> {
   return { limit, used, remaining: limit > 0 ? Math.max(0, limit - used) : null, resetAt };
 }
 
+type Reservation = { id: string } | { blocked: "user" | "total" };
+
+/**
+ * Counts recent usage and inserts a row in one serializable transaction, so two parallel
+ * requests can't both see "one slot left". PostgreSQL aborts one of them with a
+ * serialization error (P2034); it is retried and then sees the other's row.
+ */
+async function reserveUsage(userId: string, perUser: number, total: number): Promise<Reservation> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await db.$transaction(
+        async (tx): Promise<Reservation> => {
+          const since = windowStart();
+          if (total > 0 && (await tx.aiUsage.count({ where: { createdAt: { gte: since } } })) >= total) {
+            return { blocked: "total" };
+          }
+          if (perUser > 0 && (await tx.aiUsage.count({ where: { userId, createdAt: { gte: since } } })) >= perUser) {
+            return { blocked: "user" };
+          }
+          const row = await tx.aiUsage.create({ data: { userId }, select: { id: true } });
+          return { id: row.id };
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
+    } catch (err) {
+      const retryable = err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2034";
+      if (!retryable || attempt >= 5) throw err;
+      await new Promise((r) => setTimeout(r, 20 * attempt + Math.random() * 30));
+    }
+  }
+}
+
 /**
  * Runs an AI call against the user's quota. A usage row is reserved before the call (so
  * parallel requests cannot overshoot the limit) and released again if the call fails.
@@ -65,17 +98,7 @@ export async function withAiQuota<T>(userId: string, run: () => Promise<T>): Pro
   const perUser = userDailyLimit();
   const total = totalDailyLimit();
 
-  const reserved = await db.$transaction(async (tx) => {
-    const since = windowStart();
-    if (total > 0 && (await tx.aiUsage.count({ where: { createdAt: { gte: since } } })) >= total) {
-      return { blocked: "total" as const };
-    }
-    if (perUser > 0 && (await tx.aiUsage.count({ where: { userId, createdAt: { gte: since } } })) >= perUser) {
-      return { blocked: "user" as const };
-    }
-    const row = await tx.aiUsage.create({ data: { userId }, select: { id: true } });
-    return { id: row.id };
-  });
+  const reserved = await reserveUsage(userId, perUser, total);
 
   if ("blocked" in reserved) {
     if (reserved.blocked === "total") {

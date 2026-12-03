@@ -2,8 +2,9 @@ generator client {
   provider = "prisma-client-js"
 }
 
-// SQLite for zero-config local dev. For production switch provider to "postgresql"
-// and set DATABASE_URL accordingly.
+// Written for SQLite. Don't change the provider here: run Prisma through
+// `npm run prisma -- <command>` (scripts/prisma.mjs), which switches to PostgreSQL
+// automatically when DATABASE_URL is a postgres:// URL.
 datasource db {
   provider = "sqlite"
   url      = env("DATABASE_URL")

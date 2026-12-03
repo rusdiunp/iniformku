@@ -6,11 +6,12 @@
   "license": "MIT",
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && next build",
+    "build": "node scripts/prisma.mjs generate && next build",
     "start": "next start",
-    "db:push": "prisma db push",
+    "db:push": "node scripts/prisma.mjs db push",
     "typecheck": "tsc --noEmit",
-    "postinstall": "prisma generate"
+    "postinstall": "node scripts/prisma.mjs generate",
+    "prisma": "node scripts/prisma.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",

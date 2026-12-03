@@ -32,7 +32,7 @@ share it with a short link — on your own domain if you like.
 
 ## Tech stack
 
-Next.js 15 (App Router, server actions) · TypeScript · Prisma (SQLite by default, Postgres ready) ·
+Next.js 15 (App Router, server actions) · TypeScript · Prisma (SQLite by default, PostgreSQL supported) ·
 Tailwind CSS 4 · Anthropic Claude API (structured outputs) · JWT cookie sessions (jose + bcrypt).
 
 ## Quick start (local)
@@ -62,7 +62,8 @@ Browsers resolve every `*.localhost` name to your machine, and in development In
 | Variable | Description |
 |---|---|
 | `APP_URL` | Public URL of the main app, e.g. `https://app.example.com`. Any other host is treated as a custom domain. |
-| `DATABASE_URL` | `file:./dev.db` for SQLite, or a Postgres URL (see below). |
+| `DATABASE_URL` | `file:./dev.db` for SQLite, or a `postgresql://` URL (see [SQLite or PostgreSQL?](#sqlite-or-postgresql)). |
+| `POSTGRES_PASSWORD` | Only for `docker-compose.postgres.yml`: password of the bundled PostgreSQL. Letters and digits only (`openssl rand -hex 24`). |
 | `AUTH_SECRET` | Long random string used to sign sessions (`openssl rand -base64 32`). Required in production. |
 | `ANTHROPIC_API_KEY` | Claude API key for prompt-to-form. Optional. |
 | `AI_MODEL` | Claude model ID. Default `claude-opus-5-5`. |
@@ -71,10 +72,22 @@ Browsers resolve every `*.localhost` name to your machine, and in development In
 | `CNAME_TARGET` | Hostname users should CNAME their domains to (shown in the setup instructions). |
 | `ALLOW_REGISTRATION` | Set to `false` to close sign-ups once the first account exists. |
 
-### Using Postgres
+### SQLite or PostgreSQL?
 
-In `prisma/schema.prisma` change `provider = "sqlite"` to `provider = "postgresql"`, set
-`DATABASE_URL=postgresql://user:pass@host:5432/iniformku`, then run `npm run db:push`.
+- **SQLite** (default) needs no setup and is fine for personal, team or community instances.
+  It allows one writer at a time, and every short-link click, form submission and AI call is a write,
+  so a link shared to a large audience at once can hit "database is locked".
+- **PostgreSQL** handles many concurrent writes and lets you run more than one app server.
+  Use it for a public instance. Start with it if you can: moving existing data from SQLite later
+  means migrating rows with a script, not just changing a setting.
+
+Prisma can't switch providers through an env var, so run it through `scripts/prisma.mjs`
+(`npm run db:push`, `npm run prisma -- studio`, …). It uses PostgreSQL whenever `DATABASE_URL` starts
+with `postgres://` or `postgresql://` (generating `prisma/schema.postgresql.prisma` from
+`schema.prisma`) and SQLite otherwise. `prisma/schema.prisma` stays the only schema you edit.
+
+**Local development on PostgreSQL:** set `DATABASE_URL=postgresql://user:pass@localhost:5432/iniformku`
+in `.env`, run `npm run db:push`, then restart `npm run dev`. Switching back works the same way.
 
 ## Deploying with custom domains
 
@@ -87,7 +100,17 @@ for arbitrary names.
 1. Point `app.yourdomain.com` and `cname.yourdomain.com` (A records) to your server.
 2. Fill in `.env`: `APP_URL=https://app.yourdomain.com`, `CNAME_TARGET=cname.yourdomain.com`,
    `AUTH_SECRET=…`, `ANTHROPIC_API_KEY=…`.
-3. `docker compose up -d`
+3. Start it:
+   - **SQLite:** `docker compose up -d`. The database is stored on the `iniformku-data` volume
+     (`DATABASE_URL` from `.env` is ignored, so a relative path can't put it inside the container).
+   - **PostgreSQL:** also set `POSTGRES_PASSWORD` in `.env`, then
+     `docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d --build`.
+     This adds a PostgreSQL 17 container with its data on the `postgres-data` volume and builds
+     the app for PostgreSQL. Back up with
+     `docker compose -f docker-compose.yml -f docker-compose.postgres.yml exec postgres pg_dump -U iniformku iniformku > backup.sql`.
+
+The container applies the schema on every start (`prisma db push`), so new tables from an update
+are created automatically.
 
 A user adding `go.theirbrand.com` then creates:
 
@@ -113,9 +136,11 @@ to the platform as well so it routes them and issues certificates.
 ## Project structure
 
 ```
-prisma/schema.prisma        data model: User, Form, Response, Link, Domain
+prisma/schema.prisma        data model: User, Form, Response, Link, Domain, AiUsage
+scripts/prisma.mjs          runs Prisma for SQLite or PostgreSQL based on DATABASE_URL
 src/middleware.ts           host-based routing + dashboard auth guard
 src/lib/ai.ts               Claude prompt-to-form / revise-with-AI
+src/lib/ai-quota.ts         per-user and server-wide AI quotas
 src/lib/forms.ts            field types, schema, submission validation
 src/lib/links.ts            alias rules, URL normalisation
 src/lib/domains.ts          domain parsing, DNS TXT verification

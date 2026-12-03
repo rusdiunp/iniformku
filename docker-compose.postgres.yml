@@ -1,0 +1,37 @@
+# Run Iniformku on PostgreSQL instead of SQLite.
+#
+# 1. In .env set POSTGRES_PASSWORD to a long random value with letters and digits only
+#    (it goes into a URL), e.g. `openssl rand -hex 24`.
+# 2. docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d --build
+#
+# Data lives in the postgres-data volume. Back it up with:
+#   docker compose -f docker-compose.yml -f docker-compose.postgres.yml exec postgres \
+#     pg_dump -U iniformku iniformku > backup.sql
+services:
+  app:
+    build:
+      args:
+        DATABASE_PROVIDER: postgresql
+    environment:
+      DATABASE_URL: postgresql://iniformku:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/iniformku
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: iniformku
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: iniformku
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U iniformku -d iniformku"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  postgres-data:
