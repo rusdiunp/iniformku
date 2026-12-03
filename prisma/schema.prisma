@@ -1,0 +1,76 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+// SQLite for zero-config local dev. For production switch provider to "postgresql"
+// and set DATABASE_URL accordingly.
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String?
+  passwordHash String
+  createdAt    DateTime @default(now())
+  forms        Form[]
+  links        Link[]
+  domains      Domain[]
+}
+
+model Form {
+  id             String     @id @default(cuid())
+  userId         String
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  slug           String     @unique
+  title          String
+  description    String     @default("")
+  fields         String     @default("[]") // JSON-encoded FormField[]
+  successMessage String     @default("Thanks! Your response has been recorded.")
+  published      Boolean    @default(false)
+  acceptResponses Boolean   @default(true)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  responses      Response[]
+
+  @@index([userId])
+}
+
+model Response {
+  id        String   @id @default(cuid())
+  formId    String
+  form      Form     @relation(fields: [formId], references: [id], onDelete: Cascade)
+  data      String // JSON-encoded Record<fieldId, value>
+  createdAt DateTime @default(now())
+
+  @@index([formId])
+}
+
+model Domain {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hostname     String    @unique
+  verifyToken  String
+  verified     Boolean   @default(false)
+  verifiedAt   DateTime?
+  rootRedirect String? // where https://<domain>/ should go
+  createdAt    DateTime  @default(now())
+}
+
+model Link {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  host          String    @default("") // "" = the main app domain, otherwise a verified custom domain
+  alias         String
+  targetUrl     String
+  clicks        Int       @default(0)
+  lastClickedAt DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@unique([host, alias])
+  @@index([userId])
+}
