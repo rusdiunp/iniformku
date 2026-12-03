@@ -12,14 +12,14 @@ export function normalizeDomain(input: string): string | null {
   return s;
 }
 
-export const TXT_PREFIX = "_isian";
+export const TXT_PREFIX = "_iniformku";
 
 export function txtRecordName(hostname: string) {
   return `${TXT_PREFIX}.${hostname}`;
 }
 
 export function txtRecordValue(token: string) {
-  return `isian-verify=${token}`;
+  return `iniformku-verify=${token}`;
 }
 
 export function cnameTarget(): string {

@@ -15,7 +15,7 @@ export default async function Home() {
   return (
     <main>
       <header className="mx-auto flex max-w-5xl items-center justify-between px-6 py-5">
-        <span className="text-xl font-bold text-brand-600">Isian</span>
+        <span className="text-xl font-bold text-brand-600">Iniformku</span>
         <nav className="flex gap-2">
           {user ? (
             <Link href="/dashboard" className="btn-primary">Dashboard</Link>
@@ -31,14 +31,14 @@ export default async function Home() {
       <section className="mx-auto max-w-3xl px-6 pt-16 pb-12 text-center">
         <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Type what you need. Get a form.</h1>
         <p className="mt-5 text-lg text-slate-600">
-          Isian is an open-source form builder that turns a prompt into a working form — with a full manual
+          Iniformku is an open-source form builder that turns a prompt into a working form — with a full manual
           editor, short links with custom aliases, and your own domain.
         </p>
         <div className="mt-8 flex justify-center gap-3">
           <Link href={user ? "/dashboard/forms/new" : "/register"} className="btn-primary px-6 py-3 text-base">
             Create a form
           </Link>
-          <a href="https://github.com/" className="btn-secondary px-6 py-3 text-base">View on GitHub</a>
+          <a href="https://github.com/rusdiunp/iniformku" className="btn-secondary px-6 py-3 text-base">View on GitHub</a>
         </div>
       </section>
 

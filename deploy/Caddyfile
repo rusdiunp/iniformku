@@ -1,5 +1,5 @@
 # Caddy issues certificates on demand for any hostname, but only after asking
-# Isian whether the hostname is the app itself or a verified custom domain.
+# Iniformku whether the hostname is the app itself or a verified custom domain.
 {
 	on_demand_tls {
 		ask http://app:3000/api/domains/allowed

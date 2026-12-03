@@ -57,7 +57,7 @@ export default async function PublicFormPage({ params }: { params: Promise<{ slu
           preview={ownerPreview}
           closed={!form.acceptResponses}
         />
-        <p className="mt-8 text-center text-xs text-slate-400">Made with Isian</p>
+        <p className="mt-8 text-center text-xs text-slate-400">Made with Iniformku</p>
       </div>
     </main>
   );

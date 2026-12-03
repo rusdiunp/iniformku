@@ -1,7 +1,7 @@
 // JWT session helpers that work in both the edge middleware and Node runtime.
 import { SignJWT, jwtVerify } from "jose";
 
-export const SESSION_COOKIE = "isian_session";
+export const SESSION_COOKIE = "iniformku_session";
 const MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 
 function secret(): Uint8Array {
